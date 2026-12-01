@@ -16,6 +16,7 @@ export function buildItpPdf(jsPDF, o) {
   const M = 12, CW = PW - 2 * M, TOP = 20, BOTTOM = PH - 16, PT = 0.3528;
   const lh = (s) => s * PT * 1.3;
   let y = M, photoCount = 0;
+  const GAP = 3, PCOLS = 4, PW_ = (CW - GAP * (PCOLS - 1)) / PCOLS, PH_ = 33, CAP_H = 8;
 
   const setF = (s, b, c) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(s); doc.setTextColor(...(c || DARK)); };
   const text = (str, x, top, { size = 9, bold = false, color, align = 'left' } = {}) => { setF(size, bold, color); doc.text(pdfText(str), x, top + size * PT * 0.9, { align }); };
@@ -25,6 +26,13 @@ export function buildItpPdf(jsPDF, o) {
   const fill = (c) => doc.setFillColor(...c);
   const newPage = () => { doc.addPage(); y = TOP; };
   const ensure = (h) => { if (y + h > BOTTOM) { newPage(); return true; } return false; };
+
+  // Height a table will take (same maths as table()), so a whole Visi can be kept on one page.
+  function tableHeight(cols, rows, size = 8.5) {
+    const scale = CW / cols.reduce((a, c) => a + c.w, 0); const cs = cols.map((c) => ({ ...c, w: c.w * scale }));
+    return 6.5 + rows.reduce((a, r) => a + Math.max(...cs.map((c) => (c.r ? 1 : wrap(String(r[c.k] ?? ''), c.w - 4, size, c.bold).length))) * lh(size) + 3, 0);
+  }
+  const captionLines = (str) => wrap(str || '', PW_, 6.5).slice(0, 2);
 
   // Generic table: cols [{h, k, w, r (right align), bold, color(row)}]; header repeats after a page break.
   function table(cols, rows, size = 8.5) {
@@ -69,6 +77,7 @@ export function buildItpPdf(jsPDF, o) {
   });
   y += 4;
 
+  const pctStr = (a, b) => (!b ? '0%' : a >= b ? '100%' : Math.min(99, Math.floor((a / b) * 100)) + '%');
   const k = o.kpis;
   const tiles = [['Visis', k.visis, DARK], ['Closed', k.closed, GREEN], ['In progress', k.inProgress, AMBER], ['Steps signed off', `${k.stepsDone}/${k.stepsTotal}`, DARK], ['Photos', k.photos, DARK]];
   const tw = (CW - 4 * 3) / 5;
@@ -80,7 +89,7 @@ export function buildItpPdf(jsPDF, o) {
   });
   y += 28;
   const pc = k.stepsTotal ? k.stepsDone / k.stepsTotal : 0;
-  text('Checklist completion', M, y, { size: 9, bold: true }); text(Math.round(pc * 100) + '%', PW - M, y, { size: 9, bold: true, color: GREEN, align: 'right' }); y += lh(9) + 1.2;
+  text('Checklist completion', M, y, { size: 9, bold: true }); text(pctStr(k.stepsDone, k.stepsTotal), PW - M, y, { size: 9, bold: true, color: GREEN, align: 'right' }); y += lh(9) + 1.2;
   fill([230, 234, 238]); doc.roundedRect(M, y, CW, 3, 1.5, 1.5, 'F');
   if (pc > 0) { fill(GREEN); doc.roundedRect(M, y, Math.max(3, CW * pc), 3, 1.5, 1.5, 'F'); }
   y += 10;
@@ -96,7 +105,6 @@ export function buildItpPdf(jsPDF, o) {
   newPage();
   sectionTitle('Inspection records', 'Each Visi with its checklist sign-offs and photo evidence, grouped by building and location.');
   const stepCols = [{ h: '#', k: 'n', w: 8 }, { h: 'Check item', k: 'label', w: 74 }, { h: 'Type', k: 'type', w: 18 }, { h: 'Result', k: 'result', w: 24, bold: true, color: (r) => (r.done ? GREEN : MUTED) }, { h: 'Signed off by', k: 'by', w: 38 }, { h: 'Date', k: 'date', w: 24 }];
-  const GAP = 3, PCOLS = 4, PW_ = (CW - GAP * (PCOLS - 1)) / PCOLS, PH_ = 33;
   let lastBuilding = null;
 
   o.visis.forEach((v) => {
@@ -111,7 +119,13 @@ export function buildItpPdf(jsPDF, o) {
     const colW = CW / 3;
     const metaRows = [0, 1].map((row) => meta.slice(row * 3, row * 3 + 3).map(([l, val]) => ({ l, lines: wrap(val || '-', colW - 4, 8.5).slice(0, 2) })));
     const metaH = metaRows.reduce((a, r) => a + 3.4 + Math.max(...r.map((c) => c.lines.length)) * lh(8.5) + 1.2, 0);
-    ensure(10 + metaH + 6.5 + 8);
+    const overrideH = v.override ? wrap(`${v.override.label}${v.override.comment ? ': ' + v.override.comment : ''}`, CW - 6, 8.5, true).length * lh(8.5) + 5 : 0;
+    const stepsH = v.steps.length ? tableHeight(stepCols, v.steps) : lh(8.5);
+    const photoRows = Math.ceil(v.photos.length / PCOLS);
+    const photosH = v.photos.length ? 4 + lh(8) + 1.5 + photoRows * (PH_ + CAP_H) : 0;
+    const blockH = 11 + metaH + overrideH + 1 + stepsH + photosH + 9;
+    // keep the whole Visi (header, checklist and photos) on one page whenever it fits on one page
+    if (blockH <= BOTTOM - TOP) ensure(blockH); else ensure(10 + metaH + 6.5 + 8);
 
     fill(kd.tint); doc.rect(M, y, CW, 9, 'F'); fill(kd.color); doc.rect(M, y, 1.4, 9, 'F');
     text(v.code || '-', M + 4, y + 2.1, { size: 11, bold: true });
@@ -141,19 +155,19 @@ export function buildItpPdf(jsPDF, o) {
     else { text('No checklist steps on this Visi.', M + 1, y, { size: 8.5, color: MUTED }); y += lh(8.5); }
 
     if (v.photos.length) {
-      y += 4; ensure(lh(8) + 2 + PH_ + 6);
+      y += 4; ensure(lh(8) + 2 + PH_ + CAP_H);
       text(`PHOTO EVIDENCE (${v.photos.length}${v.photoTotal > v.photos.length ? ` of ${v.photoTotal}` : ''})`, M, y, { size: 7, bold: true, color: MUTED }); y += lh(8) + 1.5;
       for (let i = 0; i < v.photos.length; i += PCOLS) {
-        if (i > 0) ensure(PH_ + 6);
+        if (i > 0) ensure(PH_ + CAP_H);
         v.photos.slice(i, i + PCOLS).forEach((p, j) => {
           const x = M + j * (PW_ + GAP);
           fill([241, 243, 246]); doc.rect(x, y, PW_, PH_, 'F');
           let w = PW_, h = PH_;
           try { const ip = doc.getImageProperties(p.data); const r = ip.width / ip.height; if (r >= PW_ / PH_) h = PW_ / r; else w = PH_ * r; } catch (_) { /* default box */ }
           doc.addImage(p.data, 'JPEG', x + (PW_ - w) / 2, y + (PH_ - h) / 2, w, h, undefined, 'FAST'); photoCount++;
-          text(fit(p.caption || '', PW_, 6.5), x, y + PH_ + 0.8, { size: 6.5, color: MUTED });
+          captionLines(p.caption).forEach((cl, ci) => text(cl, x, y + PH_ + 0.8 + ci * lh(6.5), { size: 6.5, color: MUTED }));
         });
-        y += PH_ + 5;
+        y += PH_ + CAP_H;
       }
     }
     y += 3; doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(M, y, PW - M, y); y += 6;

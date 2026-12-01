@@ -15,7 +15,8 @@ const OVERRIDE_LABEL = { closed: 'Force closed', cant_close: "Can't close", in_r
 const toBase64 = (buf) => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 const melDate = (d) => (d ? new Date(d).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const melDateTime = (d) => new Date(d).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-const pctOf = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '0%');
+// never show 100% until every step is signed off
+const pctOf = (a, b) => (!b ? '0%' : a >= b ? '100%' : Math.min(99, Math.floor((a / b) * 100)) + '%');
 
 async function fetchDataUrl(url, mime) {
   const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
@@ -80,7 +81,7 @@ export default async function (req) {
       const path = idx.ancestors(idx.locOf(v));
       const steps = (v.steps || []).map((s, i) => {
         const done = isStepComplete(s);
-        return { n: i + 1, label: s.label || `Step ${i + 1}`, type: s.type === 'task' ? 'Task' : 'Inspection', done, result: done ? 'Signed off' : 'Pending', by: done ? (userName[s.completed_by] || s.completed_by || '-') : '', date: done ? melDate(s.completed_at) : '' };
+        return { n: i + 1, label: s.label || `Step ${i + 1}`, type: s.type === 'task' ? 'Task' : 'Inspection', done, result: done ? 'Signed off' : 'Pending', by: done ? (userName[s.completed_by] || s.completed_by || 'Not recorded') : '', date: done ? (melDate(s.completed_at) || 'Not recorded') : '' };
       });
       const done = steps.filter((s) => s.done).length;
       const kind = v.bucket === 'completed' ? 'closed' : v.bucket === 'in_progress' ? 'progress' : 'open';
@@ -106,7 +107,7 @@ export default async function (req) {
     const tradeRows = group('trade'), buildingRows = group('building');
     const kpis = {
       visis: records.length, closed: records.filter((r) => r.kind === 'closed').length, inProgress: records.filter((r) => r.kind !== 'closed').length,
-      stepsDone: records.reduce((a, r) => a + r.stepsDone, 0), stepsTotal: records.reduce((a, r) => a + r.steps.length, 0), photos: records.reduce((a, r) => a + r.photoTotal, 0),
+      stepsDone: records.reduce((a, r) => a + r.stepsDone, 0), stepsTotal: records.reduce((a, r) => a + r.steps.length, 0), photos: 0,
     };
     const buildingName = building !== 'all' ? (idx.byId[building]?.name || building) : 'All buildings';
     const scopeLabel = `${buildingName} - ${trade !== 'all' ? trade : 'All trades'}`;
@@ -114,8 +115,9 @@ export default async function (req) {
     const generatedLabel = melDateTime(new Date());
 
     const make = (limit) => buildItpPdf(jsPDF, {
+      // cover photo count = photos actually shown in this PDF
       projectName: project.name, address: project.address, scopeLabel, includeLabel, generatedLabel, generatedBy: user.full_name || user.email, logo,
-      kpis, tradeRows, buildingRows, visis: records.map((r) => ({ ...r, photos: r.allPhotos.slice(0, limit) })),
+      kpis: { ...kpis, photos: records.reduce((a, r) => a + Math.min(limit, r.allPhotos.length), 0) }, tradeRows, buildingRows, visis: records.map((r) => ({ ...r, photos: r.allPhotos.slice(0, limit) })),
     });
     const filename = `ITP-Report_${pdfText(project.name).replace(/\s+/g, '-')}_${new Date().toISOString().slice(0, 10)}.pdf`;
     const upload = (out) => retry(() => base44.asServiceRole.integrations.Core.UploadPrivateFile({ file: new File([out.bytes], filename, { type: 'application/pdf' }) }));
