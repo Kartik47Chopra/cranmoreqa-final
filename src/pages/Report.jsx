@@ -4,7 +4,8 @@ import { useQaData } from "@/lib/QaDataContext";
 import { useAuth } from "@/lib/AuthContext";
 import PageShell from "@/components/PageShell";
 import EmptyState from "@/components/EmptyState";
-import { FileBarChart, FileSpreadsheet, FileText, Download, Printer, Loader2, ChevronDown, ChevronUp, Mail, CheckCircle2, AlertTriangle } from "lucide-react";
+import { FileBarChart, FileSpreadsheet, FileText, Download, Printer, Loader2, ChevronDown, ChevronUp, Mail, CheckCircle2, AlertTriangle, ClipboardCheck } from "lucide-react";
+import ItpReportDialog from "@/components/qa/ItpReportDialog";
 
 export default function Report() {
   const { project, locations, locationMap } = useQaData();
@@ -13,6 +14,7 @@ export default function Report() {
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState({});
   const [showClaim, setShowClaim] = useState(false);
+  const [showItp, setShowItp] = useState(false);
   const [claim, setClaim] = useState({ from: "", to: "", building: "", trade: "", include: "both", unclaimed: false });
   const [claimPreview, setClaimPreview] = useState(null);
   const [generating, setGenerating] = useState(false);
@@ -126,6 +128,7 @@ export default function Report() {
             {pdfLoading ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Download PDF
           </button>
           <button onClick={() => window.print()} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"><Printer size={15} /> Print</button>
+          <button onClick={() => setShowItp(true)} className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"><ClipboardCheck size={15} /> ITP Report</button>
           <button onClick={() => setShowClaim(true)} className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><Download size={15} /> Progress Claim</button>
         </div>
       }
@@ -192,6 +195,8 @@ export default function Report() {
           );
         })}
       </div>
+
+      {showItp && <ItpReportDialog project={project} buildings={buildings} trades={trades} onClose={() => setShowItp(false)} />}
 
       {/* Progress Claim modal */}
       {showClaim && (

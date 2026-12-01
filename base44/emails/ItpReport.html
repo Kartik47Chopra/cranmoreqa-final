@@ -1,0 +1,70 @@
+<mjml>
+  <mj-head>
+    <mj-title>ITP Report: {{project_name}}</mj-title>
+    <mj-preview>The latest ITP report for {{project_name}} is attached as a PDF.</mj-preview>
+    <mj-attributes>
+      <mj-all font-family="Inter, Helvetica, Arial, sans-serif" />
+      <mj-section background-color="#ffffff" padding="0 36px" />
+      <mj-column padding="0" />
+      <mj-text color="#0f1729" font-size="15px" line-height="1.6" padding="0" />
+      <mj-button background-color="#0c8d62" color="#ffffff" border-radius="6px" font-size="15px" font-weight="700" inner-padding="14px 28px" padding="0" align="left" />
+      <mj-image padding="0" />
+      <mj-class name="h" font-family="Fraunces, Georgia, 'Times New Roman', Times, serif" font-weight="700" />
+      <mj-class name="label" font-size="11px" letter-spacing="2px" text-transform="uppercase" font-weight="700" color="#0c8d62" />
+      <mj-class name="muted" color="#475569" />
+    </mj-attributes>
+  </mj-head>
+  <mj-body background-color="#f8fafc" width="600px">
+    <mj-wrapper padding="28px 12px" background-color="#f8fafc">
+      <mj-section background-color="#0c8d62" padding="24px 36px" border-radius="6px 6px 0 0">
+        <mj-column>
+          <mj-image src="https://media.base44.com/images/public/6ac2fe66433c73be25836cc7/ec2c18589_logo.png" alt="Cranmore" width="44px" align="center" padding="0 0 12px" />
+          <mj-text align="center" font-size="12px" letter-spacing="4px" font-weight="700" text-transform="uppercase" color="#ffffff">Cranmore QA</mj-text>
+        </mj-column>
+      </mj-section>
+      <mj-section padding="40px 36px 8px">
+        <mj-column>
+          <mj-text mj-class="label" padding="0 0 8px">Inspection &amp; Test Plan</mj-text>
+          <mj-text mj-class="h" font-size="28px" line-height="1.2" padding="0 0 10px">ITP report for {{project_name}}</mj-text>
+          <mj-text mj-class="muted">The PDF is attached, with every checklist sign-off and the photo evidence captured on site.</mj-text>
+        </mj-column>
+      </mj-section>
+      <mj-section padding="24px 36px 0">
+        <mj-group background-color="#e5f2f0">
+          <mj-column padding="14px 20px 6px"><mj-text mj-class="label">Scope</mj-text></mj-column>
+          <mj-column padding="14px 20px 6px"><mj-text align="right" font-size="14px">{{scope}}</mj-text></mj-column>
+        </mj-group>
+      </mj-section>
+      <mj-section padding="0 36px">
+        <mj-group background-color="#e5f2f0">
+          <mj-column padding="6px 20px"><mj-text mj-class="label">Visis</mj-text></mj-column>
+          <mj-column padding="6px 20px"><mj-text align="right" font-size="14px">{{visis}} ({{closed}} closed)</mj-text></mj-column>
+        </mj-group>
+      </mj-section>
+      <mj-section padding="0 36px">
+        <mj-group background-color="#e5f2f0">
+          <mj-column padding="6px 20px"><mj-text mj-class="label">Steps signed off</mj-text></mj-column>
+          <mj-column padding="6px 20px"><mj-text align="right" font-size="14px">{{steps}}</mj-text></mj-column>
+        </mj-group>
+      </mj-section>
+      <mj-section padding="0 36px 24px">
+        <mj-group background-color="#e5f2f0">
+          <mj-column border-top="1px solid #b9e0d6" padding="6px 20px 14px"><mj-text mj-class="label">Generated</mj-text></mj-column>
+          <mj-column border-top="1px solid #b9e0d6" padding="6px 20px 14px"><mj-text align="right" font-size="14px">{{generated}}</mj-text></mj-column>
+        </mj-group>
+      </mj-section>
+      <mj-section padding="0 36px 28px">
+        <mj-column>
+          <mj-text mj-class="muted" font-size="13px">{{photo_note}} Sent by {{sender}}.</mj-text>
+        </mj-column>
+      </mj-section>
+      <mj-section padding="0 36px 40px"><mj-column><mj-button href="https://cranmore.base44.app/report">Open Cranmore QA</mj-button></mj-column></mj-section>
+      <mj-section background-color="#0c8d62" padding="22px 36px 26px" border-radius="0 0 6px 6px">
+        <mj-column>
+          <mj-text mj-class="h" align="center" font-size="17px" color="#ffffff" padding="0 0 6px">Cranmore Carpenters</mj-text>
+          <mj-text align="center" font-size="12px" color="#ffffff">This report was sent from Cranmore QA for your records.</mj-text>
+        </mj-column>
+      </mj-section>
+    </mj-wrapper>
+  </mj-body>
+</mjml>
