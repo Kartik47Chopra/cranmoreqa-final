@@ -28,7 +28,7 @@ export default async function (req) {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    const { projectId, building = 'all', trade = 'all', include = 'both', email = false } = await req.json().catch(() => ({}));
+    const { projectId, building = 'all', trade = 'all', include = 'both', email = false, to = null } = await req.json().catch(() => ({}));
     if (!projectId) return Response.json({ error: 'projectId required' }, { status: 400 });
     const isManager = ['admin', 'pm'].includes(user.role);
     if (email && !isManager) return Response.json({ error: 'Only admins and project managers can email reports to accounts.' }, { status: 403 });
@@ -36,7 +36,7 @@ export default async function (req) {
     const E = isManager ? base44.asServiceRole.entities : base44.entities;
     const project = await E.Project.get(projectId).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
     if (!project) return Response.json({ error: 'Project not found' }, { status: 404 });
-    if (email && !project.accounts_email) return Response.json({ error: 'Add an accounts email in Project Setup first.' }, { status: 400 });
+    if (email && !to && !project.accounts_email) return Response.json({ error: 'Add an accounts email in Project Setup first.' }, { status: 400 });
 
     const [visis, locations, companies, users] = await Promise.all([
       readAll(E.Visi, { project_id: projectId }), readAll(E.Location, { project_id: projectId }),
@@ -49,6 +49,9 @@ export default async function (req) {
 
     const companyName = Object.fromEntries(companies.flatMap((c) => [[c.id, c.name], ...(c.original_id ? [[c.original_id, c.name]] : [])]));
     const userName = Object.fromEntries(users.map((u) => [u.id, u.full_name || u.email]));
+    // a chosen recipient must already be a user of the app; otherwise only the accounts address (domain-gated) is allowed
+    const recipient = to ? users.find((u) => String(u.email || '').toLowerCase() === String(to).toLowerCase())?.email : project.accounts_email;
+    if (email && !recipient) return Response.json({ error: 'That address is not a user of this app, so it cannot be emailed yet.' }, { status: 400 });
 
     // photos: thumbnails, oldest first, fetched 6 at a time
     const atts = [], ids = items.map((v) => v.id);
@@ -132,12 +135,12 @@ export default async function (req) {
 
     if (email) {
       const res = await base44.asServiceRole.integrations.Core.SendEmail({
-        to: project.accounts_email, template_name: 'ItpReport', category: 'transactional',
+        to: recipient, template_name: 'ItpReport', category: 'transactional',
         variables: { project_name: project.name, scope: scopeLabel, visis: String(kpis.visis), closed: String(kpis.closed), steps: `${kpis.stepsDone}/${kpis.stepsTotal}`, generated: generatedLabel, sender: user.full_name || user.email, photo_note: photoNote || 'All photo evidence is included.' },
         attachments: [{ filename, file_url: file_uri }],
       }).catch((e) => ({ success: false, message: e?.message || 'Email could not be sent' }));
       if (res && res.success === false) return Response.json({ error: `Email not sent: ${res.message || res.reason}` }, { status: 502 });
-      return Response.json({ emailed: true, to: project.accounts_email, pages: out.pages, photoNote, bytes: out.bytes.byteLength });
+      return Response.json({ emailed: true, to: recipient, pages: out.pages, photoNote, bytes: out.bytes.byteLength });
     }
     const { signed_url } = await retry(() => base44.asServiceRole.integrations.Core.CreateFileSignedUrl({ file_uri, expires_in: 600 }));
     return Response.json({ url: signed_url, filename, pages: out.pages, visis: records.length, photosEmbedded: out.photosEmbedded, bytes: out.bytes.byteLength });
